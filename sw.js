@@ -1,5 +1,5 @@
 const APP_PREFIX = "sb-talker-";
-const CACHE_NAME = APP_PREFIX + "v1.7.0";
+const CACHE_NAME = APP_PREFIX + "v1.8.0";
 const ASSETS = [
   "./",
   "./index.html",

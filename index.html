@@ -8,9 +8,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>SB-Talker | Schulbegleitung Dokumentation (HPG)</title>
-  <link rel="manifest" href="manifest.json?v=1.7.0">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.7.0">
-  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=1.7.0">
+  <link rel="manifest" href="manifest.json?v=1.8.0">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.8.0">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=1.8.0">
   <style>
     :root {
       /* Konzept23 Master-Standard: Light Mode */
@@ -325,6 +325,87 @@
       color: var(--soft-green-text);
     }
 
+    /* UNTERSCHRIFTEN-ERINNERUNG (FIXIERT IM HEADER UNTER FACH/MEDI/REGULÄR) */
+    .sig-reminder-wrap {
+      display: none;
+      margin-top: 6px;
+    }
+
+    .sig-bar-idle {
+      height: 4px;
+      width: 100%;
+      border-radius: 99px;
+      background: var(--signal-green);
+      opacity: 0.82;
+      cursor: pointer;
+    }
+
+    .sig-bar-banner {
+      width: 100%;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      line-height: 1.25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+    }
+
+    .sig-bar-warn2 {
+      background: #fef3c7;
+      border: 1.5px solid #d97706;
+      color: #92400e;
+    }
+
+    body.dark-theme .sig-bar-warn2 {
+      background: #78350f;
+      border-color: #f59e0b;
+      color: #fef3c7;
+    }
+
+    .sig-bar-warn1 {
+      background: #d97706;
+      border: 1.5px solid #b45309;
+      color: #ffffff;
+    }
+
+    body.dark-theme .sig-bar-warn1 {
+      background: #ea580c;
+      border-color: #fb923c;
+      color: #ffffff;
+    }
+
+    .sig-bar-today {
+      background: #dc2626;
+      border: 1.5px solid #991b1b;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.32);
+    }
+
+    body.dark-theme .sig-bar-today {
+      background: #dc2626;
+      border-color: #f87171;
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(220, 38, 38, 0.45);
+    }
+
+    .sig-bar-daily {
+      background: #d97706;
+      border: 1.5px solid #b45309;
+      color: #ffffff;
+    }
+
+    body.dark-theme .sig-bar-daily {
+      background: #c2410c;
+      border-color: #fb923c;
+      color: #ffffff;
+    }
+
     .med-modal-list {
       display: flex;
       flex-direction: column;
@@ -448,6 +529,11 @@
     .baukasten-section-box.pensum-box {
       border-color: var(--primary);
       background: var(--soft-blue-bg);
+    }
+
+    .baukasten-section-box.sig-box {
+      border-color: var(--orange);
+      background: var(--soft-orange-bg);
     }
 
     .baukasten-section-head {
@@ -1948,6 +2034,9 @@
 
     <!-- 2. Stunden-, Medikations- & Vertretungs-Balken -->
     <div id="lessonContextContainer"></div>
+
+    <!-- 3. Globaler Unterschriften-Hinweis (Fixiert im Header) -->
+    <div id="signatureReminderContainer" class="sig-reminder-wrap"></div>
   </header>
 
   <!-- PFADLEISTE + SCHNELL-MEMO BUTTON -->
@@ -1966,7 +2055,7 @@
       <span>🛡️ 100 % Lokal &amp; Offline (PIN optional)</span>
     </div>
     <div class="footer-links">
-      <span id="footerMetaText">100 % Lokal &amp; Werbefrei • Entwicklung: Konzept23 • v1.7.0</span>
+      <span id="footerMetaText">100 % Lokal &amp; Werbefrei • Entwicklung: Konzept23 • v1.8.0</span>
       <span>•</span>
       <button type="button" class="footer-link-btn" data-action="jump-legal" data-tab="impressum">Impressum</button>
       <span>•</span>
@@ -2163,7 +2252,7 @@
     /********************************************************************
      * ZENTRALE KONFIGURATIONSKONSTANTEN (KONZEPT23 MASTER-STANDARD)
      ********************************************************************/
-    const APP_VERSION = 'v1.7.0';
+    const APP_VERSION = 'v1.8.0';
     const STORAGE_KEY = 'sb_talker_v4_data';
     const LEGAL_META_KEY = 'sb_talker_v4_legal_meta';
     const THEME_STORAGE_KEY = 'sb_talker_theme_mode';
@@ -2658,6 +2747,7 @@
       SYSTEMIC: ['sys_klasse', 'sys_lehrkraft', 'sys_eltern', 'sys_traeger']
     };
     /* === ENDE TEIL 1 VON 5 === */
+    
     /* === START TEIL 2 VON 5 === */
     /********************************************************************
      * 2. STATE, XSS-SCHUTZ, THEME, MODALS, WEB-CRYPTO & DATENBANK
@@ -2740,6 +2830,11 @@
       darkMode: loadInitialDarkModePref(),
       autoLockMinutes: 0,
       lockOnHideMinutes: 0,
+      signatureReminder: {
+        enabled: false,
+        dailyMode: false,
+        holidayStartDate: ''
+      },
       currentSetting: 'Unterricht',
       currentSubject: 'Mathe',
       currentPhase: 'Arbeitsblatt / Heft',
@@ -3323,7 +3418,7 @@
     }
 
     /********************************************************************
-     * SAFE-JOIN, PENSUM- & MEDIKATIONS-HELFER, MIGRATION & STORAGE
+     * SAFE-JOIN, PENSUM-, MEDIKATIONS- & UNTERSCHRIFT-HELFER, STORAGE
      ********************************************************************/
     function consolidateCustomModuleAdditions() {
       if (!state.customModules || !state.customAdditions) return;
@@ -3553,6 +3648,313 @@
       `;
     }
 
+    /********************************************************************
+     * GLOBALE UNTERSCHRIFTEN-ERINNERUNG (SCHULTAGS- & FERIEN-LOGIK)
+     ********************************************************************/
+    function ensureSignatureReminderState() {
+      if (!state.signatureReminder || typeof state.signatureReminder !== 'object') {
+        state.signatureReminder = {
+          enabled: false,
+          dailyMode: false,
+          holidayStartDate: ''
+        };
+      }
+      state.signatureReminder.enabled = !!state.signatureReminder.enabled;
+      state.signatureReminder.dailyMode = !!state.signatureReminder.dailyMode;
+      const rawDate = typeof state.signatureReminder.holidayStartDate === 'string'
+        ? state.signatureReminder.holidayStartDate.trim()
+        : '';
+      state.signatureReminder.holidayStartDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+    }
+
+    function parseLocalISODate(isoStr) {
+      if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return null;
+      const [y, m, d] = isoStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      if (isNaN(dt.getTime()) || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+        return null;
+      }
+      dt.setHours(0, 0, 0, 0);
+      return dt;
+    }
+
+    function clampToSchoolDay(dateObj) {
+      const dt = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      while (dt.getDay() === 0 || dt.getDay() === 6) {
+        dt.setDate(dt.getDate() - 1);
+      }
+      return dt;
+    }
+
+    function getPrevSchoolDay(dateObj) {
+      const dt = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() - 1);
+      return clampToSchoolDay(dt);
+    }
+
+    function getMonthEndSchoolDay(year, monthIndex) {
+      const lastDay = new Date(year, monthIndex + 1, 0);
+      return clampToSchoolDay(lastDay);
+    }
+
+    function getNextMonthEndSchoolDay(todayDate) {
+      const thisMonthEnd = getMonthEndSchoolDay(todayDate.getFullYear(), todayDate.getMonth());
+      if (thisMonthEnd.getTime() >= todayDate.getTime()) {
+        return thisMonthEnd;
+      }
+      return getMonthEndSchoolDay(todayDate.getFullYear(), todayDate.getMonth() + 1);
+    }
+
+    function countSchoolDaysUntil(todayDate, targetDate) {
+      const t0 = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate());
+      const t1 = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
+      if (t0.getTime() === t1.getTime()) return 0;
+      if (t0.getTime() > t1.getTime()) return -1;
+
+      let count = 0;
+      const cur = new Date(t0.getTime());
+      while (cur.getTime() < t1.getTime()) {
+        cur.setDate(cur.getDate() + 1);
+        const dow = cur.getDay();
+        if (dow !== 0 && dow !== 6) {
+          count++;
+        }
+      }
+      return count;
+    }
+
+    function formatShortGermanWeekdayDate(dateObj) {
+      if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '';
+      return dateObj.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+    }
+
+    function getSignatureReminderStatus(autoResetExpired = true) {
+      ensureSignatureReminderState();
+      const cfg = state.signatureReminder;
+
+      if (!cfg.enabled) {
+        return { enabled: false, mode: 'off' };
+      }
+
+      if (cfg.dailyMode) {
+        return {
+          enabled: true,
+          mode: 'daily',
+          level: 'daily',
+          bannerText: '📝 An Unterschrift denken',
+          infoText: 'Tägliche Unterschrift-Erinnerung ist aktiv.'
+        };
+      }
+
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const monthEndTarget = getNextMonthEndSchoolDay(today);
+
+      let holidayTarget = null;
+      let holidayExpired = false;
+
+      if (cfg.holidayStartDate) {
+        const parsedHolidayStart = parseLocalISODate(cfg.holidayStartDate);
+        if (parsedHolidayStart) {
+          const lastSchoolDayBeforeHoliday = getPrevSchoolDay(parsedHolidayStart);
+          if (lastSchoolDayBeforeHoliday.getTime() < today.getTime()) {
+            holidayExpired = true;
+            if (autoResetExpired && !sessionSecurity.isLocked) {
+              cfg.holidayStartDate = '';
+              saveData();
+            }
+          } else {
+            holidayTarget = lastSchoolDayBeforeHoliday;
+          }
+        }
+      }
+
+      let activeTarget = monthEndTarget;
+      let sourceLabel = 'Monatsende';
+      if (holidayTarget && holidayTarget.getTime() <= monthEndTarget.getTime()) {
+        activeTarget = holidayTarget;
+        sourceLabel = 'Vor Ferien';
+      }
+
+      const schoolDaysLeft = countSchoolDaysUntil(today, activeTarget);
+      const targetISO = getLocalISODate(activeTarget);
+      const targetShort = formatShortGermanWeekdayDate(activeTarget);
+      const targetFull = formatGermanDate(targetISO, true);
+
+      let level = 'idle';
+      let bannerText = '';
+
+      if (schoolDaysLeft === 0) {
+        level = 'today';
+        bannerText = `⚠️ Heute Unterschrift einholen! (${sourceLabel})`;
+      } else if (schoolDaysLeft === 1) {
+        level = 'warn1';
+        bannerText = `📝 Noch 1 Schultag bis zur Unterschrift (${targetShort})`;
+      } else if (schoolDaysLeft === 2) {
+        level = 'warn2';
+        bannerText = `📝 Noch 2 Schultage bis zur Unterschrift (${targetShort})`;
+      }
+
+      return {
+        enabled: true,
+        mode: 'scheduled',
+        level: level,
+        schoolDaysLeft: schoolDaysLeft,
+        targetDate: activeTarget,
+        targetISO: targetISO,
+        targetShort: targetShort,
+        targetFull: targetFull,
+        sourceLabel: sourceLabel,
+        holidayExpired: holidayExpired,
+        holidayTargetISO: holidayTarget ? getLocalISODate(holidayTarget) : '',
+        holidayTargetFull: holidayTarget ? formatGermanDate(getLocalISODate(holidayTarget), true) : '',
+        monthEndFull: formatGermanDate(getLocalISODate(monthEndTarget), true),
+        bannerText: bannerText,
+        infoText: `Nächster Stichtag (${sourceLabel}): ${targetFull} (${schoolDaysLeft === 0 ? 'Heute!' : (schoolDaysLeft === 1 ? 'noch 1 Schultag' : 'noch ' + schoolDaysLeft + ' Schultage')})`
+      };
+    }
+
+    function renderSignatureReminderBar() {
+      const container = document.getElementById('signatureReminderContainer');
+      if (!container) return;
+
+      const client = getActiveClient();
+      if (state.activeView !== 'talker' || !client) {
+        container.style.display = 'none';
+        container.innerHTML = '';
+        return;
+      }
+
+      const status = getSignatureReminderStatus(true);
+      if (!status.enabled) {
+        container.style.display = 'none';
+        container.innerHTML = '';
+        return;
+      }
+
+      container.style.display = 'block';
+
+      if (status.level === 'daily') {
+        container.innerHTML = `
+          <div class="sig-bar-banner sig-bar-daily" data-action="sig-reminder-info" title="${escapeHTML(status.infoText)}">
+            <span>${escapeHTML(status.bannerText)}</span>
+          </div>
+        `;
+        return;
+      }
+
+      if (status.level === 'today') {
+        container.innerHTML = `
+          <div class="sig-bar-banner sig-bar-today" data-action="sig-reminder-info" title="${escapeHTML(status.infoText)}">
+            <span>${escapeHTML(status.bannerText)}</span>
+          </div>
+        `;
+        return;
+      }
+
+      if (status.level === 'warn1') {
+        container.innerHTML = `
+          <div class="sig-bar-banner sig-bar-warn1" data-action="sig-reminder-info" title="${escapeHTML(status.infoText)}">
+            <span>${escapeHTML(status.bannerText)}</span>
+          </div>
+        `;
+        return;
+      }
+
+      if (status.level === 'warn2') {
+        container.innerHTML = `
+          <div class="sig-bar-banner sig-bar-warn2" data-action="sig-reminder-info" title="${escapeHTML(status.infoText)}">
+            <span>${escapeHTML(status.bannerText)}</span>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="sig-bar-idle" data-action="sig-reminder-info" title="${escapeHTML('Unterschrift-Erinnerung aktiv – ' + status.infoText)}"></div>
+      `;
+    }
+
+    function showSignatureReminderToast() {
+      const status = getSignatureReminderStatus(false);
+      if (!status.enabled) return;
+      if (status.mode === 'daily') {
+        showToast('📝 Tägliche Unterschrift-Erinnerung aktiv (im Baukasten änderbar)', false);
+      } else {
+        showToast(`✍️ ${status.infoText}`, false);
+      }
+    }
+
+    function toggleSignatureReminderEnabled() {
+      ensureSignatureReminderState();
+      state.signatureReminder.enabled = !state.signatureReminder.enabled;
+      saveData();
+      renderLessonBar();
+      renderView();
+      showToast(
+        state.signatureReminder.enabled
+          ? '✍️ Unterschrift-Erinnerung aktiviert'
+          : '✍️ Unterschrift-Erinnerung deaktiviert',
+        false
+      );
+    }
+
+    function toggleSignatureReminderDaily() {
+      ensureSignatureReminderState();
+      state.signatureReminder.dailyMode = !state.signatureReminder.dailyMode;
+      if (state.signatureReminder.dailyMode) {
+        state.signatureReminder.enabled = true;
+      }
+      saveData();
+      renderLessonBar();
+      renderView();
+      showToast(
+        state.signatureReminder.dailyMode
+          ? '📝 Tägliche Unterschrift-Erinnerung aktiviert'
+          : '🗓️ Zurück im automatischen Stichtag-Modus (Monatsende / Ferien)',
+        false
+      );
+    }
+
+    function setSignatureHolidayStartDate(isoDateStr) {
+      ensureSignatureReminderState();
+      const val = String(isoDateStr || '').trim();
+      if (!val) {
+        state.signatureReminder.holidayStartDate = '';
+        saveData();
+        renderLessonBar();
+        renderView();
+        showToast('🗓️ Ferienbeginn gelöscht – reguläres Monatsende aktiv', false);
+        return;
+      }
+      const parsed = parseLocalISODate(val);
+      if (!parsed) {
+        showToast('⚠️ Ungültiges Datum', false);
+        return;
+      }
+      const lastSchoolDay = getPrevSchoolDay(parsed);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (lastSchoolDay.getTime() < today.getTime()) {
+        showNoticeModal(
+          '📅 Datum liegt in der Vergangenheit',
+          `Bei Ferienbeginn am ${formatGermanDate(val, true)} wäre der letzte Schultag davor (${formatGermanDate(getLocalISODate(lastSchoolDay), true)}) bereits vorbei.\n\nBitte wähle einen zukünftigen ersten Ferientag.`
+        );
+        renderView();
+        return;
+      }
+
+      state.signatureReminder.holidayStartDate = val;
+      state.signatureReminder.enabled = true;
+      saveData();
+      renderLessonBar();
+      renderView();
+      showToast(`🗓️ Ferienbeginn gesetzt – Stichtag: ${formatGermanDate(getLocalISODate(lastSchoolDay), true)}`, false);
+    }
+
+    function clearSignatureHolidayStartDate() {
+      setSignatureHolidayStartDate('');
+    }
+
     function openMedModal() {
       const client = getActiveClient();
       if (!client) return;
@@ -3746,6 +4148,17 @@
       if (typeof parsed.lockOnHideMinutes === 'number' && [0, 1, 5, 15].includes(parsed.lockOnHideMinutes)) {
         state.lockOnHideMinutes = parsed.lockOnHideMinutes;
       }
+      if (parsed.signatureReminder && typeof parsed.signatureReminder === 'object') {
+        const rawHol = typeof parsed.signatureReminder.holidayStartDate === 'string'
+          ? parsed.signatureReminder.holidayStartDate.trim()
+          : '';
+        state.signatureReminder = {
+          enabled: !!parsed.signatureReminder.enabled,
+          dailyMode: !!parsed.signatureReminder.dailyMode,
+          holidayStartDate: /^\d{4}-\d{2}-\d{2}$/.test(rawHol) ? rawHol : ''
+        };
+      }
+      ensureSignatureReminderState();
 
       state.clients = Array.isArray(parsed.clients) ? parsed.clients.filter(c => c && typeof c === 'object' && c.id) : [];
       state.logs = Array.isArray(parsed.logs) ? parsed.logs.filter(l => l && typeof l === 'object' && l.id) : [];
@@ -3915,10 +4328,16 @@
 
     function buildSerializablePayload() {
       consolidateCustomModuleAdditions();
+      ensureSignatureReminderState();
       return {
         darkMode: !!state.darkMode,
         autoLockMinutes: Number(state.autoLockMinutes) || 0,
         lockOnHideMinutes: Number(state.lockOnHideMinutes) || 0,
+        signatureReminder: {
+          enabled: !!state.signatureReminder.enabled,
+          dailyMode: !!state.signatureReminder.dailyMode,
+          holidayStartDate: state.signatureReminder.holidayStartDate || ''
+        },
         clients: state.clients,
         logs: state.logs,
         activeClientId: state.activeClientId,
@@ -4468,6 +4887,7 @@
 
       if (state.activeView !== 'talker' || !client) {
         container.style.display = 'none';
+        renderSignatureReminderBar();
         return;
       }
       container.style.display = 'block';
@@ -4483,6 +4903,7 @@
             ${mediBtnHtml}
           </div>
         `;
+        renderSignatureReminderBar();
         return;
       }
 
@@ -4503,6 +4924,7 @@
           </button>
         </div>
       `;
+      renderSignatureReminderBar();
     }
 
     function toggleSubstitute() {
@@ -4747,6 +5169,7 @@
       bar.innerHTML = parts.map((p, i) => i === parts.length - 1 ? `<span>${escapeHTML(p)}</span>` : escapeHTML(p)).join(' ➔ ');
     }
     /* === ENDE TEIL 2 VON 5 === */
+    
     /* === START TEIL 3 VON 5 === */
     /********************************************************************
      * 4. BAUKASTEN-EDITOR: MEDIKATION, PENSUM, BEARBEITEN, AMPEL & LÖSCHEN
@@ -6710,6 +7133,7 @@
       }
     }
     /* === ENDE TEIL 3 VON 5 === */
+    
     /* === START TEIL 4 VON 5 === */
     /********************************************************************
      * 8. AUSWERTUNG, PENSUM/NTA, HAUSAUFGABEN-CSV, MEDIKATION & HPG-BERICHT
@@ -8594,7 +9018,27 @@ ${methodCount > 0 ? Object.entries(methodStats).map(([m, s]) => `- ${m} (${s.tot
       ensureConfigCollapseState();
       ensureClientMedConfig(client);
       ensureClientTaskCompConfig(client);
+      ensureSignatureReminderState();
       consolidateCustomModuleAdditions();
+
+      const sigCfg = state.signatureReminder;
+      const sigStatus = getSignatureReminderStatus(true);
+      const sigNow = new Date();
+      const sigToday = new Date(sigNow.getFullYear(), sigNow.getMonth(), sigNow.getDate());
+      const sigMonthEndPreview = sigStatus.monthEndFull || formatGermanDate(getLocalISODate(getNextMonthEndSchoolDay(sigToday)), true);
+
+      let sigActivePreviewText = `Reguläres Monatsende (Mo–Fr): ${sigMonthEndPreview}`;
+      if (sigCfg.enabled && sigCfg.dailyMode) {
+        sigActivePreviewText = 'Täglicher Modus aktiv: Zeigt jeden Tag „📝 An Unterschrift denken“.';
+      } else if (sigStatus.mode === 'scheduled') {
+        sigActivePreviewText = sigStatus.infoText;
+      } else if (sigCfg.holidayStartDate) {
+        const parsedHol = parseLocalISODate(sigCfg.holidayStartDate);
+        if (parsedHol) {
+          const holLastDay = getPrevSchoolDay(parsedHol);
+          sigActivePreviewText = `Gespeicherter Ferien-Stichtag: ${formatGermanDate(getLocalISODate(holLastDay), true)} (vor Ferienbeginn ${formatGermanDate(sigCfg.holidayStartDate, true)})`;
+        }
+      }
 
       const clientActiveSubjects = client.activeSubjects || [];
       const phasesList = (Array.isArray(state.workPhases) && state.workPhases.length > 0) ? state.workPhases : WORK_PHASES;
@@ -8735,7 +9179,7 @@ ${methodCount > 0 ? Object.entries(methodStats).map(([m, s]) => `- ${m} (${s.tot
           <div class="collapsible-header" data-action="toggle-config-card" data-card="modules">
             <div class="collapsible-title">🧩 1. Pädagogischer Baukasten &amp; Tages-Module</div>
             <div class="collapsible-meta">
-              <span class="collapsible-badge">${client.modules.length} aktiv${client.medEnabled ? ' • 💊 Medi' : ''}</span>
+              <span class="collapsible-badge">${client.modules.length} aktiv${client.medEnabled ? ' • 💊 Medi' : ''}${sigCfg.enabled ? ' • ✍️ Unterschrift' : ''}</span>
               <span class="collapsible-arrow">▸</span>
             </div>
           </div>
@@ -8814,7 +9258,7 @@ ${methodCount > 0 ? Object.entries(methodStats).map(([m, s]) => `- ${m} (${s.tot
             </div>
 
             <!-- BEREICH D: TÄGLICHE MEDIKATION -->
-            <div class="baukasten-section-box med-box" style="margin-bottom:0;">
+            <div class="baukasten-section-box med-box">
               <div class="baukasten-section-head">
                 <div>
                   <div style="font-size:0.85rem;font-weight:800;color:var(--teal-text);">
@@ -8856,6 +9300,75 @@ ${methodCount > 0 ? Object.entries(methodStats).map(([m, s]) => `- ${m} (${s.tot
                   <div style="display:flex;gap:8px;">
                     <input type="text" id="configNewMedication" class="note-input" style="margin-bottom:0;" placeholder="z.B. Medikinet, Elvanse, Notfallspray..." data-enter-action="add-med-config">
                     <button type="button" class="btn-teal" style="white-space:nowrap;" data-action="add-med-config">+ Hinzufügen</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- BEREICH E: GLOBALE UNTERSCHRIFTEN-ERINNERUNG -->
+            <div class="baukasten-section-box sig-box" style="margin-bottom:0;">
+              <div class="baukasten-section-head">
+                <div>
+                  <div style="font-size:0.85rem;font-weight:800;color:var(--soft-orange-text);">
+                    ✍️ Globale Unterschriften-Erinnerung (Fixiert im Header)
+                  </div>
+                  <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">
+                    Gilt App-weit direkt unter der Zeile „Fach / Medi / Regulär“ (bleibt beim Scrollen sichtbar)
+                  </div>
+                </div>
+                <span class="collapsible-badge" style="border-color:${sigCfg.enabled ? 'var(--signal-green)' : 'var(--border-color)'};color:${sigCfg.enabled ? 'var(--soft-green-text)' : 'var(--text-muted)'};">
+                  ${sigCfg.enabled ? (sigCfg.dailyMode ? '📝 Täglich aktiv' : '✓ Aktiv (Stichtag)') : 'Ausgeblendet'}
+                </span>
+              </div>
+
+              <div class="module-toggle ${sigCfg.enabled ? 'enabled' : ''}" style="margin-bottom:10px;" data-action="toggle-sig-reminder-enabled">
+                <div style="flex:1;">
+                  <div style="font-weight:700;font-size:0.88rem;">✍️ Unterschriften-Erinnerung aktivieren (Global)</div>
+                  <div style="font-size:0.74rem;color:var(--text-muted);">
+                    ${sigCfg.enabled
+                      ? (sigCfg.dailyMode
+                          ? 'Aktiv (Täglich): Zeigt jeden Tag den Balken „📝 An Unterschrift denken“'
+                          : 'Aktiv: Dünne grüne Status-Linie im Alltag • 2 & 1 Schultag vor Stichtag Warnbalken • Am Stichtag roter Balken mit ⚠️')
+                      : 'Aus: Im Header wird keine Linie und kein Hinweisbalken angezeigt'}
+                  </div>
+                </div>
+                <div style="font-weight:800;color:${sigCfg.enabled ? 'var(--soft-green-text)' : 'var(--text-muted)'};font-size:0.8rem;white-space:nowrap;">
+                  ${sigCfg.enabled ? '✓ Eingeschaltet' : '+ Einschalten'}
+                </div>
+              </div>
+
+              <div style="${sigCfg.enabled ? '' : 'opacity:0.6;'}">
+                <div class="module-toggle ${sigCfg.dailyMode ? 'enabled' : ''}" style="margin-bottom:10px;" data-action="toggle-sig-reminder-daily">
+                  <div style="flex:1;">
+                    <div style="font-weight:700;font-size:0.84rem;">📝 Unterschrift täglich erforderlich (Springer / Wechsel-Einsätze)</div>
+                    <div style="font-size:0.73rem;color:var(--text-muted);">
+                      ${sigCfg.dailyMode
+                        ? 'Eingeschaltet: Blendet dauerhaft „📝 An Unterschrift denken“ ein (Monatsende & Ferien werden ignoriert)'
+                        : 'Aus: Rechnet automatisch nach letztem Schultag (Mo–Fr) vor Monatsende bzw. Ferienbeginn'}
+                    </div>
+                  </div>
+                  <div style="font-weight:800;color:${sigCfg.dailyMode ? 'var(--soft-green-text)' : 'var(--text-muted)'};font-size:0.78rem;white-space:nowrap;">
+                    ${sigCfg.dailyMode ? '✓ Täglich an' : '+ Täglich'}
+                  </div>
+                </div>
+
+                <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:9px;padding:10px 11px;${sigCfg.dailyMode ? 'opacity:0.5;pointer-events:none;' : ''}">
+                  <div style="font-size:0.77rem;font-weight:700;color:var(--accent-text);margin-bottom:6px;">
+                    🗓️ ${escapeHTML(sigActivePreviewText)}
+                  </div>
+                  <label class="form-label" for="configSigHolidayStart">Optional: 1. Ferientag eintragen (Stichtag = letzter Schultag Mo–Fr davor):</label>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input type="date" id="configSigHolidayStart" class="note-input" style="margin-bottom:0;flex:1;min-width:165px;"
+                           value="${escapeHTML(sigCfg.holidayStartDate || '')}"
+                           data-change-action="set-sig-holiday-date">
+                    ${sigCfg.holidayStartDate ? `
+                      <button type="button" class="btn-secondary" style="white-space:nowrap;" data-action="clear-sig-holiday-date">✕ Löschen</button>
+                    ` : ''}
+                  </div>
+                  <div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;line-height:1.4;">
+                    • Wochenenden (Sa/So) werden automatisch auf Freitag vorgezogen.<br>
+                    • Nach Ablauf des Ferien-Stichtags fällt die Erinnerung automatisch wieder auf das normale Monatsende (${escapeHTML(sigMonthEndPreview)}) zurück.<br>
+                    • Vorlauf: <strong>2 Schultage vorher</strong> (Gelb) ➔ <strong>1 Schultag vorher</strong> (Orange) ➔ <strong>Stichtag heute</strong> (Rot + ⚠️).
                   </div>
                 </div>
               </div>
@@ -9187,6 +9700,7 @@ ${methodCount > 0 ? Object.entries(methodStats).map(([m, s]) => `- ${m} (${s.tot
           state.subjects = [...DEFAULT_SUBJECTS];
           state.workPhases = [...WORK_PHASES];
           state.medications = [...DEFAULT_MEDICATIONS];
+          state.signatureReminder = { enabled: false, dailyMode: false, holidayStartDate: '' };
           state.customModules = {};
           state.customAdditions = {};
           state.exportedDays = {};
@@ -10312,6 +10826,18 @@ SOFTWARE.</pre>
           case 'save-med-modal':
             saveMedModal(el.dataset.forceNone === '1');
             break;
+          case 'sig-reminder-info':
+            showSignatureReminderToast();
+            break;
+          case 'toggle-sig-reminder-enabled':
+            toggleSignatureReminderEnabled();
+            break;
+          case 'toggle-sig-reminder-daily':
+            toggleSignatureReminderDaily();
+            break;
+          case 'clear-sig-holiday-date':
+            clearSignatureHolidayStartDate();
+            break;
           case 'open-subject-modal':
             openSubjectModal();
             break;
@@ -10622,6 +11148,9 @@ SOFTWARE.</pre>
           case 'edit-draft-field':
             updateEditDraft(target.dataset.field, target.value);
             break;
+          case 'set-sig-holiday-date':
+            setSignatureHolidayStartDate(target.value);
+            break;
           case 'set-autolock-minutes':
             state.autoLockMinutes = Number(target.value) || 0;
             saveData();
@@ -10718,14 +11247,13 @@ SOFTWARE.</pre>
 
     init();
     // Offline-Service-Worker nur über HTTPS oder Localhost anmelden (bei file:// still überspringen)
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
-    }
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
   })();
   </script>
 </body>
 </html>
 <!-- === ENDE TEIL 5 VON 5 === -->
-    
